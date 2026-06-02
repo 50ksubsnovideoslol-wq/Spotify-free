@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VibeFlow - Drag & Drop MP3 Player</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f5f3ff',
+              100: '#ede9fe',
+              200: '#ddd6fe',
+              300: '#c4b5fd',
+              400: '#a78bfa',
+              500: '#8b5cf6',
+              600: '#7c3aed',
+              700: '#6d28d9',
+              800: '#5b21b6',
+              900: '#4c1d95',
+              950: '#1e1b4b',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar for Spotify feel */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+    .glass-panel {
+      background: rgba(24, 24, 27, 0.75);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    @keyframes pulse-slow {
+      0%, 100% { transform: scale(1); opacity: 0.4; }
+      50% { transform: scale(1.08); opacity: 0.8; }
+    }
+    .animate-pulse-slow {
+      animation: pulse-slow 4s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans h-full flex flex-col overflow-hidden select-none">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Playlist Selection Modal / Dropdown Context Menu -->
+  <div id="playlist-menu" class="hidden absolute z-50 bg-zinc-900 border border-zinc-800 rounded-lg shadow-2xl p-2 w-48 text-sm">
+    <div class="text-xs text-zinc-400 px-3 py-1.5 font-semibold uppercase tracking-wider">Add to Playlist</div>
+    <div id="playlist-menu-items" class="max-h-48 overflow-y-auto py-1">
+      <!-- Dynamic list of playlists -->
+    </div>
+  </div>
+
+  <!-- Main Layout Wrapper -->
+  <div class="flex flex-1 h-0 w-full relative">
+    
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-64 bg-zinc-950 flex flex-col border-r border-zinc-900 hidden md:flex shrink-0">
+      <!-- Logo -->
+      <div class="p-6 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-brand-600 to-violet-400 flex items-center justify-center shadow-lg shadow-brand-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-display font-bold text-lg tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">VibeFlow</span>
+          <span class="text-[10px] block text-brand-400 font-semibold uppercase tracking-wider -mt-1">Audio Player</span>
+        </div>
+      </div>
+
+      <!-- Navigation Menu -->
+      <nav class="px-4 space-y-1">
+        <button onclick="switchView('all')" id="nav-all" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-zinc-900 text-white">
+          <svg class="w-5 h-5 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          All Tracks
+        </button>
+        <button onclick="switchView('favorites')" id="nav-favorites" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-900/50 transition-colors">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+          Liked Songs
+        </button>
+      </nav>
+
+      <!-- Library / Playlists Divider -->
+      <div class="mt-6 px-6 flex items-center justify-between text-xs font-semibold text-zinc-500 uppercase tracking-wider">
+        <span>Playlists</span>
+        <button onclick="createNewPlaylist()" class="hover:text-brand-400 transition-colors p-1" title="Create Playlist">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Playlists List -->
+      <div id="sidebar-playlists" class="mt-2 px-4 flex-1 overflow-y-auto space-y-1">
+        <!-- Dynamic Playlists Added Here -->
+      </div>
+
+      <!-- Storage Info / Drag Tip -->
+      <div class="p-4 m-4 bg-zinc-900/50 rounded-xl border border-zinc-900/80">
+        <div class="flex items-center gap-3">
+          <div class="p-2 bg-brand-500/10 rounded-lg text-brand-400">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <div>
+            <h4 class="text-xs font-semibold text-zinc-200">Local Engine Active</h4>
+            <p class="text-[10px] text-zinc-500">Drag & drop MP3s anytime.</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 flex flex-col bg-zinc-900 overflow-hidden relative">
+      <!-- Ambient Glow Behind Content -->
+      <div class="absolute top-0 left-1/4 w-96 h-96 bg-brand-600/10 rounded-full blur-[120px] pointer-events-none animate-pulse-slow"></div>
+      <div class="absolute top-1/3 right-10 w-80 h-80 bg-violet-500/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+      <!-- HEADER -->
+      <header class="h-16 border-b border-zinc-800/60 px-6 flex items-center justify-between z-10 bg-zinc-900/40 backdrop-blur-md">
+        <!-- Search Bar -->
+        <div class="relative w-72 md:w-96">
+          <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none">
+            <svg class="w-4 h-4 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+          </span>
+          <input type="text" id="search-input" oninput="handleSearch()" placeholder="Search imported songs, artists..." class="w-full pl-9 pr-4 py-1.5 bg-zinc-800/60 hover:bg-zinc-800 focus:bg-zinc-800 text-zinc-100 placeholder-zinc-400 text-sm rounded-full border border-zinc-700/50 focus:border-brand-500 focus:outline-none transition-all">
+        </div>
+
+        <!-- Right Header controls -->
+        <div class="flex items-center gap-4">
+          <!-- File selection fallback -->
+          <label class="hidden sm:flex items-center gap-2 px-4 py-1.5 bg-brand-600 hover:bg-brand-500 active:bg-brand-700 text-white text-xs font-semibold rounded-full cursor-pointer shadow-lg shadow-brand-600/20 transition-all">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Choose MP3 Files
+            <input type="file" id="file-input" multiple accept="audio/mp3, audio/mpeg" class="hidden" onchange="handleFileSelect(event)">
+          </label>
+
+          <!-- Profile / Premium badge -->
+          <div class="flex items-center gap-2 pl-2 border-l border-zinc-800">
+            <span class="hidden lg:inline text-xs font-semibold px-2 py-0.5 bg-zinc-800 text-brand-300 border border-zinc-700 rounded-full">Pro User</span>
+            <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80" alt="Avatar" class="w-8 h-8 rounded-full border border-brand-500/40 object-cover">
+          </div>
+        </div>
+      </header>
+
+      <!-- SCROLLABLE BODY -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6" id="main-scroll-container">
+        
+        <!-- HERO BANNER -->
+        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-r from-brand-900 via-brand-950 to-zinc-950 p-6 md:p-8 border border-brand-800/30 shadow-xl">
+          <div class="absolute top-0 right-0 w-1/2 h-full opacity-20 pointer-events-none">
+            <!-- Decorative soundwave design -->
+            <div class="flex items-end justify-end h-full gap-1.5 p-6">
+              <div class="w-1.5 h-1/3 bg-brand-400 rounded-full"></div>
+              <div class="w-1.5 h-2/3 bg-brand-400 rounded-full"></div>
+              <div class="w-1.5 h-full bg-brand-400 rounded-full"></div>
+              <div class="w-1.5 h-1/2 bg-brand-400 rounded-full"></div>
+              <div class="w-1.5 h-3/4 bg-brand-400 rounded-full"></div>
+            </div>
+          </div>
+          <div class="relative z-10 max-w-xl">
+            <span class="text-xs font-bold text-brand-400 uppercase tracking-widest">Interactive Audio Engine</span>
+            <h1 class="text-2xl md:text-4xl font-display font-extrabold text-white mt-1 leading-tight">Drag, Drop & Flow.</h1>
+            <p class="text-zinc-300 text-sm mt-2 leading-relaxed">
+              Drag your favorite MP3 files directly into this window to start playing. Create custom playlists instantly. Your files are processed locally—fast, private, and seamless.
+            </p>
+            <div class="mt-4 flex flex-wrap gap-2">
+              <button onclick="loadDemoTracks()" class="px-4 py-2 bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-bold rounded-lg transition-all flex items-center gap-2 shadow-lg">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                Load Demo Tracks
+              </button>
+              <button onclick="document.getElementById('file-input').click()" class="px-4 py-2 bg-zinc-800/80 hover:bg-zinc-800 text-zinc-200 text-xs font-bold rounded-lg transition-all border border-zinc-700/60">
+                Browse Local Files
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- DRAG AND DROP ZONE -->
+        <div id="drop-zone" class="border-2 border-dashed border-zinc-800 hover:border-brand-500/50 bg-zinc-950/30 hover:bg-zinc-950/60 rounded-2xl p-8 transition-all duration-300 text-center relative group cursor-pointer">
+          <input type="file" id="drop-file-input" multiple accept="audio/mp3, audio/mpeg" class="absolute inset-0 opacity-0 cursor-pointer" onchange="handleFileSelect(event)">
+          <div class="flex flex-col items-center justify-center pointer-events-none">
+            <div class="w-14 h-14 rounded-full bg-zinc-900 group-hover:bg-brand-950/50 flex items-center justify-center mb-4 border border-zinc-800 group-hover:border-brand-500/30 transition-all duration-300">
+              <svg class="w-7 h-7 text-zinc-400 group-hover:text-brand-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <h3 class="text-base font-semibold text-zinc-200">Drag & Drop MP3 files here</h3>
+            <p class="text-xs text-zinc-500 mt-1 max-w-sm mx-auto">
+              Drop multiple files at once. They will instantly appear below in the track list queue.
+            </p>
+          </div>
+        </div>
+
+        <!-- TRACKS LIST SECTION -->
+        <div>
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 id="view-title" class="text-xl font-display font-bold text-white">All Tracks</h2>
+              <p id="view-subtitle" class="text-xs text-zinc-400 mt-0.5">0 songs loaded</p>
+            </div>
+            <!-- Extra view filters or actions -->
+            <div class="flex items-center gap-2">
+              <button onclick="clearQueue()" class="text-xs font-semibold text-zinc-400 hover:text-red-400 px-3 py-1.5 rounded-lg hover:bg-zinc-800/40 transition-all flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                Clear All
+              </button>
+            </div>
+          </div>
+
+          <!-- Songs Table Container -->
+          <div class="bg-zinc-950/40 rounded-xl border border-zinc-800/60 overflow-hidden shadow-sm">
+            <!-- Table Header -->
+            <div class="grid grid-cols-12 gap-4 px-6 py-3 border-b border-zinc-800/80 text-xs font-semibold text-zinc-400 uppercase tracking-wider">
+              <div class="col-span-1 text-center">#</div>
+              <div class="col-span-6 md:col-span-5">Title</div>
+              <div class="col-span-3 hidden md:block">Source</div>
+              <div class="col-span-2 text-right">Duration</div>
+              <div class="col-span-3 md:col-span-1 text-center">Actions</div>
+            </div>
+
+            <!-- Table Rows (Dynamic) -->
+            <div id="track-rows-container" class="divide-y divide-zinc-900/40">
+              <!-- Dynamically populated via JS -->
+              <div class="text-center py-12 text-zinc-500 text-sm">
+                <svg class="w-12 h-12 text-zinc-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+                <span>No tracks available. Drag & drop some files or load demo tracks above!</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- BOTTOM MUSIC PLAYER BAR -->
+  <footer class="h-24 bg-zinc-950 border-t border-zinc-900 px-4 md:px-6 flex items-center justify-between z-20 relative">
+    
+    <!-- Left: Song Details -->
+    <div class="flex items-center gap-3 w-1/4 min-w-[180px]">
+      <div class="relative w-14 h-14 rounded-lg bg-zinc-900 border border-zinc-800 flex-shrink-0 flex items-center justify-center overflow-hidden group">
+        <!-- Visualizer or Cover art -->
+        <div id="player-art-placeholder" class="absolute inset-0 bg-gradient-to-tr from-brand-900 to-violet-800 flex items-center justify-center transition-transform duration-500">
+          <svg class="w-6 h-6 text-brand-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+          </svg>
+        </div>
+        <!-- Active Equalizer Animation -->
+        <div id="equalizer-anim" class="hidden absolute inset-0 bg-brand-950/80 items-center justify-center gap-0.5">
+          <span class="w-1 bg-brand-400 rounded-full animate-bounce" style="height: 60%; animation-duration: 0.6s;"></span>
+          <span class="w-1 bg-brand-400 rounded-full animate-bounce" style="height: 80%; animation-duration: 0.4s;"></span>
+          <span class="w-1 bg-brand-400 rounded-full animate-bounce" style="height: 40%; animation-duration: 0.8s;"></span>
+          <span class="w-1 bg-brand-400 rounded-full animate-bounce" style="height: 70%; animation-duration: 0.5s;"></span>
+        </div>
+      </div>
+      <div class="min-w-0">
+        <h4 id="player-track-title" class="text-sm font-semibold text-white truncate">Not Playing</h4>
+        <p id="player-track-artist" class="text-xs text-zinc-400 truncate">Choose a track to start</p>
+      </div>
+      <!-- Favorite button -->
+      <button id="player-heart-btn" onclick="toggleFavoriteCurrent()" class="text-zinc-500 hover:text-red-500 transition-colors ml-2 hidden sm:block">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Center: Playback Controls -->
+    <div class="flex flex-col items-center gap-2 w-2/4 max-w-xl">
+      <div class="flex items-center gap-5">
+        <!-- Shuffle -->
+        <button onclick="toggleShuffle()" id="shuffle-btn" class="text-zinc-400 hover:text-white transition-colors" title="Shuffle">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+          </svg>
+        </button>
+        <!-- Prev -->
+        <button onclick="playPrev()" class="text-zinc-400 hover:text-white transition-colors" title="Previous">
+          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+            <path d="M6 6h2v12H6zm3.5 6L18 18V6z"/>
+          </svg>
+        </button>
+        <!-- Play / Pause Circle -->
+        <button onclick="togglePlay()" id="player-play-btn" class="w-11 h-11 rounded-full bg-white text-zinc-950 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform shadow-lg hover:shadow-brand-500/10" title="Play/Pause">
+          <svg id="play-icon" class="w-6 h-6 fill-current translate-x-0.5" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <svg id="pause-icon" class="w-6 h-6 fill-current hidden" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+        </button>
+        <!-- Next -->
+        <button onclick="playNext()" class="text-zinc-400 hover:text-white transition-colors" title="Next">
+          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24">
+            <path d="M6 18l8.5-6L6 6zm9-12v12h2V6z"/>
+          </svg>
+        </button>
+        <!-- Repeat -->
+        <button onclick="toggleRepeat()" id="repeat-btn" class="text-zinc-400 hover:text-white transition-colors" title="Repeat">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Playback Progress Bar -->
+      <div class="flex items-center gap-3 w-full text-xs text-zinc-400">
+        <span id="player-current-time">0:00</span>
+        <div class="relative flex-1 group h-4 flex items-center cursor-pointer" id="progress-container" onclick="seekAudio(event)">
+          <div class="w-full bg-zinc-800 rounded-full h-1 group-hover:h-1.5 transition-all">
+            <div id="player-progress-bar" class="bg-brand-500 hover:bg-brand-400 h-full rounded-full transition-all relative" style="width: 0%">
+              <!-- Scrub handle -->
+              <span class="absolute right-0 top-1/2 -translate-y-1/2 w-3 h-3 bg-white rounded-full shadow opacity-0 group-hover:opacity-100 transition-opacity"></span>
+            </div>
+          </div>
+        </div>
+        <span id="player-duration">0:00</span>
+      </div>
+    </div>
+
+    <!-- Right: Volume & Extra options -->
+    <div class="flex items-center justify-end gap-3 w-1/4 min-w-[150px]">
+      <!-- Speaker Icon -->
+      <button onclick="toggleMute()" id="volume-btn" class="text-zinc-400 hover:text-white transition-colors">
+        <svg id="volume-icon-high" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+        </svg>
+        <svg id="volume-icon-muted" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+        </svg>
+      </button>
+      <!-- Volume Slider -->
+      <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.7" oninput="setVolume(this.value)" class="w-20 md:w-24 accent-brand-500 bg-zinc-800 h-1 rounded-lg cursor-pointer">
+    </div>
+
+  </footer>
+
+  <!-- DYNAMIC JAVASCRIPT LOGIC -->
+  <script>
+    // --- STATE MANAGEMENT ---
+    let tracks = [];       // Array of all tracks { id, name, artist, duration, url, isLocal, favorite, playlists: [] }
+    let playlists = [      // Array of playlist configurations
+      { id: 'all', name: 'All Tracks', icon: 'music' },
+      { id: 'favorites', name: 'Liked Songs', icon: 'heart' }
+    ];
+    let currentView = 'all'; // Current selected playlist or view ID
+    let currentTrackIndex = -1;
+    let isPlaying = false;
+    let isShuffle = false;
+    let isRepeat = false;
+    let audio = new Audio();
+    let originalVolume = 0.7;
+    let isMuted = false;
+
+    // --- DOM ELEMENTS ---
+    const dropZone = document.getElementById('drop-zone');
+    const trackRowsContainer = document.getElementById('track-rows-container');
+    const playerTrackTitle = document.getElementById('player-track-title');
+    const playerTrackArtist = document.getElementById('player-track-artist');
+    const playerCurrentTime = document.getElementById('player-current-time');
+    const playerDuration = document.getElementById('player-duration');
+    const playerProgressBar = document.getElementById('player-progress-bar');
+    const playIcon = document.getElementById('play-icon');
+    const pauseIcon = document.getElementById('pause-icon');
+    const equalizerAnim = document.getElementById('equalizer-anim');
+    const playerArtPlaceholder = document.getElementById('player-art-placeholder');
+    const viewTitle = document.getElementById('view-title');
+    const viewSubtitle = document.getElementById('view-subtitle');
+    const sidebarPlaylists = document.getElementById('sidebar-playlists');
+    const playlistMenu = document.getElementById('playlist-menu');
+    const playlistMenuItems = document.getElementById('playlist-menu-items');
+    const searchInput = document.getElementById('search-input');
+    const shuffleBtn = document.getElementById('shuffle-btn');
+    const repeatBtn = document.getElementById('repeat-btn');
+    const volumeIconHigh = document.getElementById('volume-icon-high');
+    const volumeIconMuted = document.getElementById('volume-icon-muted');
+    const volumeSlider = document.getElementById('volume-slider');
+
+    // --- PRELOAD DEMO TRACKS ---
+    const demoTracks = [
+      {
+        id: 'demo_1',
+        name: 'Retro Future Synthwave',
+        artist: 'SoundHelix Engine',
+        duration: '06:12',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
+        isLocal: false,
+        favorite: false,
+        playlists: []
+      },
+      {
+        id: 'demo_2',
+        name: 'Neon Horizon',
+        artist: 'SoundHelix Engine',
+        duration: '07:05',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
+        isLocal: false,
+        favorite: false,
+        playlists: []
+      },
+      {
+        id: 'demo_3',
+        name: 'Vaporwave Sunset',
+        artist: 'SoundHelix Engine',
+        duration: '05:02',
+        url: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-4.mp3',
+        isLocal: false,
+        favorite: false,
+        playlists: []
+      }
+    ];
+
+    // --- INITIALIZATION ---
+    window.addEventListener('DOMContentLoaded', () => {
+      audio.volume = originalVolume;
+      renderPlaylists();
+      renderTracklist();
+      setupDragAndDrop();
+      setupAudioListeners();
+    });
+
+    // --- TOAST NOTIFICATION UTILITY ---
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      toast.className = `flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl border text-sm transition-all duration-300 transform translate-y-2 opacity-0 pointer-events-auto ${
+        type === 'success' ? 'bg-zinc-900 border-brand-500/30 text-zinc-100' : 'bg-red-950/90 border-red-500/30 text-red-200'
+      }`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${type === 'success' ? 'bg-brand-500' : 'bg-red-500'}"></span>
+        <span class="flex-1">${message}</span>
+      `;
+      const container = document.getElementById('toast-container');
+      container.appendChild(toast);
+      
+      // Trigger entrance
+      setTimeout(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      }, 50);
+
+      // Trigger exit
+      setTimeout(() => {
+        toast.classList.add('translate-y-2', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+      }, 3500);
+    }
+
+    // --- DRAG AND DROP HANDLERS ---
+    function setupDragAndDrop() {
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-brand-500', 'bg-brand-950/20');
+        }, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-brand-500', 'bg-brand-950/20');
+        }, false);
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        handleFiles(files);
+      });
+    }
+
+    function handleFileSelect(event) {
+      const files = event.target.files;
+      handleFiles(files);
+    }
+
+    function handleFiles(files) {
+      let addedCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        if (file.type === 'audio/mpeg' || file.type === 'audio/mp3' || file.name.endsWith('.mp3')) {
+          const url = URL.createObjectURL(file);
+          const trackId = 'local_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+          
+          const newTrack = {
+            id: trackId,
+            name: file.name.replace(/\.[^/.]+$/, ""), // Strip extension
+            artist: 'Local File',
+            duration: '--:--',
+            url: url,
+            isLocal: true,
+            favorite: false,
+            playlists: []
+          };
+
+          // Temporarily load to extract duration
+          const tempAudio = new Audio(url);
+          tempAudio.addEventListener('loadedmetadata', () => {
+            newTrack.duration = formatTime(tempAudio.duration);
+            renderTracklist();
+          });
+
+          tracks.push(newTrack);
+          addedCount++;
+        }
+      }
+
+      if (addedCount > 0) {
+        showToast(`Successfully added ${addedCount} track(s) to your music pool!`);
+        renderTracklist();
+      } else {
+        showToast('Please upload valid MP3 files.', 'error');
+      }
+    }
+
+    function loadDemoTracks() {
+      // Check if already loaded
+      const containsDemo = tracks.some(t => t.id.startsWith('demo_'));
+      if (containsDemo) {
+        showToast('Demo tracks are already in your library.');
+        return;
+      }
+      tracks.push(...JSON.parse(JSON.stringify(demoTracks)));
+      showToast('Loaded premium demo synthwave tracks!');
+      renderTracklist();
+    }
+
+    // --- PLAYLIST MANAGEMENT ---
+    function createNewPlaylist() {
+      const name = prompt("Enter playlist name:");
+      if (!name || name.trim() === "") return;
+      
+      const playlistId = 'playlist_' + Date.now();
+      const newPlaylist = {
+        id: playlistId,
+        name: name.trim(),
+        icon: 'folder'
+      };
+
+      playlists.push(newPlaylist);
+      renderPlaylists();
+      showToast(`Playlist "${newPlaylist.name}" created!`);
+    }
+
+    function deletePlaylist(playlistId, event) {
+      event.stopPropagation();
+      const playlist = playlists.find(p => p.id === playlistId);
+      if (confirm(`Are you sure you want to delete the playlist "${playlist.name}"?`)) {
+        playlists = playlists.filter(p => p.id !== playlistId);
+        // Remove this playlist tag from all tracks
+        tracks.forEach(t => {
+          t.playlists = t.playlists.filter(id => id !== playlistId);
+        });
+        if (currentView === playlistId) {
+          currentView = 'all';
+        }
+        renderPlaylists();
+        renderTracklist();
+        showToast(`Deleted playlist "${playlist.name}"`);
+      }
+    }
+
+    function renderPlaylists() {
+      // Clear container and render playlists
+      sidebarPlaylists.innerHTML = '';
+      
+      // Render user-defined playlists (skip built-in all/favorites as they are hardcoded in top nav)
+      playlists.forEach(playlist => {
+        if (playlist.id === 'all' || playlist.id === 'favorites') return;
+
+        const isActive = currentView === playlist.id;
+        const activeClass = isActive 
+          ? 'bg-zinc-900 text-white' 
+          : 'text-zinc-400 hover:text-white hover:bg-zinc-900/50';
+
+        const playlistEl = document.createElement('div');
+        playlistEl.className = `group flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${activeClass}`;
+        playlistEl.onclick = () => switchView(playlist.id);
+
+        playlistEl.innerHTML = `
+          <div class="flex items-center gap-3 truncate">
+            <svg class="w-4 h-4 text-brand-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+            </svg>
+            <span class="truncate">${playlist.name}</span>
+          </div>
+          <button onclick="deletePlaylist('${playlist.id}', event)" class="opacity-0 group-hover:opacity-100 hover:text-red-400 transition-opacity p-0.5">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          </button>
+        `;
+        sidebarPlaylists.appendChild(playlistEl);
+      });
+
+      // Sync active state of top nav
+      const navAll = document.getElementById('nav-all');
+      const navFavorites = document.getElementById('nav-favorites');
+
+      if (currentView === 'all') {
+        navAll.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-zinc-900 text-white";
+        navFavorites.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-900/50 transition-colors";
+      } else if (currentView === 'favorites') {
+        navAll.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-900/50 transition-colors";
+        navFavorites.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors bg-zinc-900 text-white";
+      } else {
+        navAll.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-900/50 transition-colors";
+        navFavorites.className = "w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white hover:bg-zinc-900/50 transition-colors";
+      }
+    }
+
+    function switchView(viewId) {
+      currentView = viewId;
+      const playlist = playlists.find(p => p.id === viewId);
+      if (playlist) {
+        viewTitle.innerText = playlist.name;
+      }
+      renderPlaylists();
+      renderTracklist();
+    }
+
+    // --- TRACKLIST RENDERING ---
+    function renderTracklist() {
+      // Filter tracks based on active view and search query
+      const searchQuery = searchInput.value.toLowerCase();
+      let filteredTracks = [...tracks];
+
+      // 1. Filter by View
+      if (currentView === 'favorites') {
+        filteredTracks = filteredTracks.filter(t => t.favorite);
+      } else if (currentView !== 'all') {
+        filteredTracks = filteredTracks.filter(t => t.playlists.includes(currentView));
+      }
+
+      // 2. Filter by Search Query
+      if (searchQuery) {
+        filteredTracks = filteredTracks.filter(t => 
+          t.name.toLowerCase().includes(searchQuery) || 
+          t.artist.toLowerCase().includes(searchQuery)
+        );
+      }
+
+      // Update subtitle count
+      viewSubtitle.innerText = `${filteredTracks.length} song${filteredTracks.length === 1 ? '' : 's'} available`;
+
+      // Clear Rows
+      trackRowsContainer.innerHTML = '';
+
+      if (filteredTracks.length === 0) {
+        trackRowsContainer.innerHTML = `
+          <div class="text-center py-12 text-zinc-500 text-sm">
+            <svg class="w-12 h-12 text-zinc-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+            <span>No matching tracks found. Try uploading some!</span>
+          </div>
+        `;
+        return;
+      }
+
+      // Render items
+      filteredTracks.forEach((track, index) => {
+        const isCurrent = currentTrackIndex !== -1 && tracks[currentTrackIndex].id === track.id;
+        const rowBgClass = isCurrent ? 'bg-brand-950/20 border-l-2 border-brand-500' : 'hover:bg-zinc-900/50';
+        const textPlayClass = isCurrent ? 'text-brand-400 font-semibold' : 'text-white';
+
+        const row = document.createElement('div');
+        row.className = `grid grid-cols-12 gap-4 px-6 py-3 items-center text-sm transition-all duration-150 group cursor-pointer border-b border-zinc-900/30 ${rowBgClass}`;
+        row.onclick = () => playTrackById(track.id);
+
+        row.innerHTML = `
+          <!-- Number / Play Button -->
+          <div class="col-span-1 text-center relative flex justify-center items-center">
+            <span class="group-hover:hidden text-zinc-500 font-medium ${isCurrent ? 'hidden' : ''}">${index + 1}</span>
+            <!-- Playing Animated Icon -->
+            ${isCurrent && isPlaying ? `
+              <div class="group-hover:hidden flex items-end gap-0.5 h-3.5 w-3.5">
+                <span class="w-0.5 bg-brand-400 rounded-full animate-bounce" style="height: 60%; animation-duration: 0.6s;"></span>
+                <span class="w-0.5 bg-brand-400 rounded-full animate-bounce" style="height: 90%; animation-duration: 0.4s;"></span>
+                <span class="w-0.5 bg-brand-400 rounded-full animate-bounce" style="height: 40%; animation-duration: 0.8s;"></span>
+              </div>
+            ` : ''}
+            ${isCurrent && !isPlaying ? `
+              <span class="group-hover:hidden text-brand-400">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+            ` : ''}
+            <!-- Hover Play icon -->
+            <button class="hidden group-hover:flex text-white hover:text-brand-400 transition-colors">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Title -->
+          <div class="col-span-6 md:col-span-5 flex items-center gap-3 truncate">
+            <div class="w-10 h-10 rounded bg-zinc-800 flex items-center justify-center text-zinc-400 flex-shrink-0 border border-zinc-700/30">
+              <svg class="w-5 h-5 text-zinc-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+              </svg>
+            </div>
+            <div class="truncate">
+              <div class="font-medium truncate ${textPlayClass}">${track.name}</div>
+              <div class="text-xs text-zinc-500 truncate mt-0.5">${track.artist}</div>
+            </div>
+          </div>
+
+          <!-- Source -->
+          <div class="col-span-3 hidden md:block text-zinc-400 truncate">
+            ${track.isLocal ? 'Local Storage' : 'Cloud Stream'}
+          </div>
+
+          <!-- Duration -->
+          <div class="col-span-2 text-right text-zinc-400 pr-2">
+            ${track.duration}
+          </div>
+
+          <!-- Actions -->
+          <div class="col-span-3 md:col-span-1 flex items-center justify-center gap-2">
+            <!-- Favorite button -->
+            <button onclick="toggleFavorite('${track.id}', event)" class="p-1.5 rounded-md hover:bg-zinc-800 transition-colors ${track.favorite ? 'text-red-500' : 'text-zinc-500 hover:text-zinc-300'}">
+              <svg class="w-4 h-4 ${track.favorite ? 'fill-current' : 'fill-none'}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+            </button>
+            <!-- Add to playlist context action -->
+            <button onclick="showPlaylistMenu('${track.id}', event)" class="p-1.5 rounded-md hover:bg-zinc-800 text-zinc-500 hover:text-zinc-300 transition-colors">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m7-7H5" />
+              </svg>
+            </button>
+          </div>
+        `;
+        trackRowsContainer.appendChild(row);
+      });
+    }
+
+    // --- PLAYBACK ENGINE ---
+    function playTrackById(trackId) {
+      const index = tracks.findIndex(t => t.id === trackId);
+      if (index !== -1) {
+        currentTrackIndex = index;
+        loadAndPlayTrack();
+      }
+    }
+
+    function loadAndPlayTrack() {
+      if (currentTrackIndex === -1 || tracks.length === 0) return;
+
+      const track = tracks[currentTrackIndex];
+      audio.src = track.url;
+      audio.load();
+      
+      // Attempt play
+      audio.play().then(() => {
+        isPlaying = true;
+        updatePlayerUI();
+      }).catch(err => {
+        console.error("Audio playback error:", err);
+        showToast("Error playing track. Ensure it is a valid MP3.", "error");
+        isPlaying = false;
+        updatePlayerUI();
+      });
+    }
+
+    function togglePlay() {
+      if (currentTrackIndex === -1 && tracks.length > 0) {
+        currentTrackIndex = 0;
+        loadAndPlayTrack();
+        return;
+      }
+      if (currentTrackIndex === -1) return;
+
+      if (isPlaying) {
+        audio.pause();
+        isPlaying = false;
+      } else {
+        audio.play().catch(err => console.error(err));
+        isPlaying = true;
+      }
+      updatePlayerUI();
+    }
+
+    function playNext() {
+      if (tracks.length === 0) return;
+      
+      if (isShuffle) {
+        currentTrackIndex = Math.floor(Math.random() * tracks.length);
+      } else {
+        currentTrackIndex = (currentTrackIndex + 1) % tracks.length;
+      }
+      loadAndPlayTrack();
+    }
+
+    function playPrev() {
+      if (tracks.length === 0) return;
+
+      if (audio.currentTime > 3) {
+        audio.currentTime = 0;
+        return;
+      }
+
+      if (isShuffle) {
+        currentTrackIndex = Math.floor(Math.random() * tracks.length);
+      } else {
+        currentTrackIndex = (currentTrackIndex - 1 + tracks.length) % tracks.length;
+      }
+      loadAndPlayTrack();
+    }
+
+    function seekAudio(event) {
+      if (currentTrackIndex === -1) return;
+      const rect = document.getElementById('progress-container').getBoundingClientRect();
+      const clickX = event.clientX - rect.left;
+      const width = rect.width;
+      const percent = clickX / width;
+      audio.currentTime = percent * audio.duration;
+    }
+
+    function setVolume(val) {
+      audio.volume = val;
+      originalVolume = val;
+      isMuted = val == 0;
+      updateVolumeUI();
+    }
+
+    function toggleMute() {
+      if (isMuted) {
+        audio.volume = originalVolume || 0.7;
+        volumeSlider.value = audio.volume;
+        isMuted = false;
+      } else {
+        originalVolume = audio.volume;
+        audio.volume = 0;
+        volumeSlider.value = 0;
+        isMuted = true;
+      }
+      updateVolumeUI();
+    }
+
+    function updateVolumeUI() {
+      if (isMuted || audio.volume === 0) {
+        volumeIconHigh.classList.add('hidden');
+        volumeIconMuted.classList.remove('hidden');
+      } else {
+        volumeIconHigh.classList.remove('hidden');
+        volumeIconMuted.classList.add('hidden');
+      }
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      shuffleBtn.classList.toggle('text-brand-400', isShuffle);
+      shuffleBtn.classList.toggle('text-zinc-400', !isShuffle);
+      showToast(isShuffle ? "Shuffle Mode Enabled" : "Shuffle Mode Disabled");
+    }
+
+    function toggleRepeat() {
+      isRepeat = !isRepeat;
+      repeatBtn.classList.toggle('text-brand-400', isRepeat);
+      repeatBtn.classList.toggle('text-zinc-400', !isRepeat);
+      showToast(isRepeat ? "Repeat Mode Enabled" : "Repeat Mode Disabled");
+    }
+
+    // --- AUDIO LISTENERS ---
+    function setupAudioListeners() {
+      audio.addEventListener('timeupdate', () => {
+        if (!isNaN(audio.duration)) {
+          const percent = (audio.currentTime / audio.duration) * 100;
+          playerProgressBar.style.width = `${percent}%`;
+          playerCurrentTime.innerText = formatTime(audio.currentTime);
+        }
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        playerDuration.innerText = formatTime(audio.duration);
+      });
+
+      audio.addEventListener('ended', () => {
+        if (isRepeat) {
+          audio.currentTime = 0;
+          audio.play();
+        } else {
+          playNext();
+        }
+      });
+    }
+
+    // --- UI UPDATES ---
+    function updatePlayerUI() {
+      if (currentTrackIndex === -1) return;
+      const track = tracks[currentTrackIndex];
+
+      playerTrackTitle.innerText = track.name;
+      playerTrackArtist.innerText = track.artist;
+      
+      // Update heart button state on current playing
+      const heartBtn = document.getElementById('player-heart-btn');
+      if (track.favorite) {
+        heartBtn.classList.add('text-red-500');
+        heartBtn.classList.remove('text-zinc-500');
+      } else {
+        heartBtn.classList.remove('text-red-500');
+        heartBtn.classList.add('text-zinc-500');
+      }
+
+      if (isPlaying) {
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        equalizerAnim.classList.remove('hidden');
+        equalizerAnim.classList.add('flex');
+        playerArtPlaceholder.classList.add('scale-110', 'rotate-3');
+      } else {
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        equalizerAnim.classList.add('hidden');
+        equalizerAnim.classList.remove('flex');
+        playerArtPlaceholder.classList.remove('scale-110', 'rotate-3');
+      }
+
+      // Re-render track list to sync active playing icons
+      renderTracklist();
+    }
+
+    // --- ACTIONS & MUTATIONS ---
+    function toggleFavorite(trackId, event) {
+      if (event) event.stopPropagation();
+      const track = tracks.find(t => t.id === trackId);
+      if (track) {
+        track.favorite = !track.favorite;
+        showToast(track.favorite ? `Added "${track.name}" to Liked Songs` : `Removed "${track.name}" from Liked Songs`);
+        renderTracklist();
+        updatePlayerUI();
+      }
+    }
+
+    function toggleFavoriteCurrent() {
+      if (currentTrackIndex !== -1) {
+        toggleFavorite(tracks[currentTrackIndex].id);
+      }
+    }
+
+    function clearQueue() {
+      if (confirm("Are you sure you want to clear all loaded tracks?")) {
+        audio.pause();
+        audio.src = '';
+        isPlaying = false;
+        tracks = [];
+        currentTrackIndex = -1;
+        playerTrackTitle.innerText = 'Not Playing';
+        playerTrackArtist.innerText = 'Choose a track to start';
+        playerProgressBar.style.width = '0%';
+        playerCurrentTime.innerText = '0:00';
+        playerDuration.innerText = '0:00';
+        updatePlayerUI();
+        renderTracklist();
+        showToast("All tracks cleared.");
+      }
+    }
+
+    function handleSearch() {
+      renderTracklist();
+    }
+
+    // --- CONTEXT MENU FOR ADDING TO PLAYLISTS ---
+    function showPlaylistMenu(trackId, event) {
+      event.stopPropagation();
+      
+      // Get target track
+      const track = tracks.find(t => t.id === trackId);
+      if (!track) return;
+
+      // Position menu near button
+      playlistMenu.style.top = `${event.clientY + window.scrollY}px`;
+      playlistMenu.style.left = `${event.clientX + window.scrollX - 180}px`;
+      playlistMenu.classList.remove('hidden');
+
+      // Build menu items
+      playlistMenuItems.innerHTML = '';
+      
+      // Filter out 'all' and 'favorites'
+      const customPlaylists = playlists.filter(p => p.id !== 'all' && p.id !== 'favorites');
+
+      if (customPlaylists.length === 0) {
+        playlistMenuItems.innerHTML = `
+          <div class="text-xs text-zinc-500 px-3 py-2 text-center">No playlists created yet.</div>
+          <button onclick="createNewPlaylist(); hidePlaylistMenu();" class="w-full text-left px-3 py-1.5 text-xs text-brand-400 hover:bg-zinc-800 transition-colors">
+            + Create Playlist
+          </button>
+        `;
+        return;
+      }
+
+      customPlaylists.forEach(playlist => {
+        const hasTrack = track.playlists.includes(playlist.id);
+        const item = document.createElement('button');
+        item.className = "w-full text-left px-3 py-1.5 hover:bg-zinc-800 transition-colors flex items-center justify-between text-zinc-300";
+        item.innerHTML = `
+          <span class="truncate">${playlist.name}</span>
+          ${hasTrack ? `
+            <svg class="w-4 h-4 text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          ` : ''}
+        `;
+        item.onclick = () => {
+          toggleTrackInPlaylist(track.id, playlist.id);
+          hidePlaylistMenu();
+        };
+        playlistMenuItems.appendChild(item);
+      });
+    }
+
+    function toggleTrackInPlaylist(trackId, playlistId) {
+      const track = tracks.find(t => t.id === trackId);
+      const playlist = playlists.find(p => p.id === playlistId);
+      if (!track || !playlist) return;
+
+      const index = track.playlists.indexOf(playlistId);
+      if (index === -1) {
+        track.playlists.push(playlistId);
+        showToast(`Added "${track.name}" to playlist "${playlist.name}"`);
+      } else {
+        track.playlists.splice(index, 1);
+        showToast(`Removed "${track.name}" from playlist "${playlist.name}"`);
+      }
+      renderTracklist();
+    }
+
+    function hidePlaylistMenu() {
+      playlistMenu.classList.add('hidden');
+    }
+
+    // Close menu on outside click
+    window.addEventListener('click', () => {
+      hidePlaylistMenu();
+    });
+
+    // --- TIME FORMATTING HELPER ---
+    function formatTime(seconds) {
+      if (isNaN(seconds)) return '0:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    }
+  </script>
+</body>
+</html>
